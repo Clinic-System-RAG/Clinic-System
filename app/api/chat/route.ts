@@ -62,6 +62,18 @@ export async function POST(req: NextRequest) {
               }
             }
 
+            // The fixed "not enough information" reply is not streamed, so send it whole.
+            if (
+              ev.event === "on_chain_end" &&
+              ev.name === "holdBack" &&
+              ev.data?.output?.validatedOutput
+            ) {
+              startedSpeaking = true;
+              send("status", { phase: "speaking", label: "Responding..." });
+              send("token", { text: ev.data.output.validatedOutput.answer });
+              send("metadata", ev.data.output.validatedOutput);
+            }
+
             if (
               ev.event === "on_chain_end" &&
               ev.name === "generate" &&

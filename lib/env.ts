@@ -10,7 +10,9 @@ const EnvSchema = z.object({
     .string()
     .default("sentence-transformers/all-MiniLM-L6-v2"),
   GROQ_MAIN_MODEL: z.string().default("openai/gpt-oss-120b"),
-  GROQ_GUARDRAIL_MODEL: z.string().default("openai/gpt-oss-70b"),
+  GROQ_GUARDRAIL_MODEL: z.string().default("openai/gpt-oss-20b"),
+  EVIDENCE_METHOD: z.enum(["off", "A", "B"]).default("off"),
+  EVIDENCE_LIMIT: z.coerce.number().min(0).max(1).optional(),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;
@@ -29,6 +31,8 @@ export function getEnv(): AppEnv {
     HF_EMBEDDING_MODEL: process.env.HF_EMBEDDING_MODEL || undefined,
     GROQ_MAIN_MODEL: process.env.GROQ_MAIN_MODEL || undefined,
     GROQ_GUARDRAIL_MODEL: process.env.GROQ_GUARDRAIL_MODEL || undefined,
+    EVIDENCE_METHOD: process.env.EVIDENCE_METHOD || undefined,
+    EVIDENCE_LIMIT: process.env.EVIDENCE_LIMIT || undefined,
   });
 
   if (!parsed.success) {
