@@ -24,13 +24,21 @@ async function pdfBufferToDocuments(
   const parser = new PDFParse({ data: buffer });
   try {
     const result = await parser.getText();
-    const rawText = result.text?.trim();
-    if (!rawText) return [];
+    const docs: Document[] = [];
 
-    return splitter.createDocuments(
-      [rawText],
-      [{ source: fileName, pages: result.total }],
-    );
+    // Cut each page separately so every chunk keeps its own page number.
+    for (const page of result.pages) {
+      const pageText = page.text.trim();
+      if (!pageText) continue;
+
+      const pageDocs = await splitter.createDocuments(
+        [pageText],
+        [{ source: fileName, page: page.num }],
+      );
+      docs.push(...pageDocs);
+    }
+
+    return docs;
   } finally {
     await parser.destroy();
   }
