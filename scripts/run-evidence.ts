@@ -1,4 +1,5 @@
 /** Runs all labelled questions through the search and Method B. Safe to stop and run again. */
+import { loadEnvConfig } from "@next/env";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { getEvidenceModel } from "@/lib/ai/models";
@@ -10,6 +11,7 @@ import { loadQuestions, loadResults, RESULTS_FILE } from "./files";
 
 /** Pause between questions, to stay under Groq's per-minute limits. */
 const WAIT_MS = 12_000;
+
 
 async function main() {
   const env = getEnv();
@@ -36,6 +38,7 @@ async function main() {
     console.log("Run the same command again later to continue.");
     process.exitCode = 1;
   }
+  loadEnvConfig(process.cwd(), true);
 }
 
 main().catch((err) => {

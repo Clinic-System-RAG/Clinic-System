@@ -1,0 +1,16 @@
+﻿ID,Question,Details needed,Label,Source and page,Use
+Q01,What is normal fasting blood sugar?,Normal fasting sugar (3.9-5.5 mmol/L): found,Enough,"Diabetes_Disease_Clinical_Reference_DiaBD_2025.pdf, p. 1",Tuning
+Q02,What blood pressure is called high?,High BP (140/90 mmHg or more): found,Enough,"Diabetes_Disease_Clinical_Reference_DiaBD_2025.pdf, p. 1",Tuning
+Q03,What are the signs of diabetes?,"Signs (peeing a lot, feeling thirsty, feeling hungry): found",Enough,"Diabetes_Disease_Clinical_Reference_DiaBD_2025.pdf, p. 1",Test
+Q04,What happens if diabetes is not treated?,"Risks (heart attack, stroke, kidney disease, vision loss, death): found",Enough,"Diabetes_Disease_Clinical_Reference_DiaBD_2025.pdf, p. 2",Test
+Q05,How do you calculate BMI?,BMI formula (weight in kg / height in m2): found,Enough,"Diabetes_Disease_Clinical_Reference_DiaBD_2025.pdf, p. 1",Test
+Q06,"What is normal sugar after eating, and what about for a pregnant woman?",After-meal sugar (up to 7.8 mmol/L): found; pregnancy sugar level: missing,Partly enough,"Diabetes_Disease_Clinical_Reference_DiaBD_2025.pdf, p. 1",Test
+Q07,"How common is diabetes, and what medicines do people take for it?","Diabetes prevalence (~6.5%, 342 out of 5,288): found; medicines taken: missing",Partly enough,"Diabetes_Disease_Clinical_Reference_DiaBD_2025.pdf, p. 1",Test
+Q08,"Does having diabetes in my family increase my risk, and what food should I eat to prevent it?",Family history risk: found; diet to prevent it: missing,Partly enough,"Diabetes_Disease_Clinical_Reference_DiaBD_2025.pdf, p. 1, 2",Tuning
+Q09,"Are men or women more likely to get diabetes, and when should someone start taking insulin?","Men vs. women rate (7.4% men, 6.1% women): found; when to start insulin: missing",Partly enough,"Diabetes_Disease_Clinical_Reference_DiaBD_2025.pdf, p. 1",Test
+Q10,"What is normal blood pressure for adults, and which tablet lowers it?",Normal BP: missing; BP tablet name: missing,Not enough,None,Tuning
+Q11,Which tablet should I take for high sugar?,Diabetes tablet name/dose: missing,Not enough,None,Test
+Q12,Can I eat mangoes or sweets if I have diabetes?,Fruits/sweets diet rules: missing,Not enough,None,Test
+Q13,How often should I do a blood sugar test?,Testing schedule: missing,Not enough,None,Tuning
+Q14,Can daily walking cure diabetes?,Walking/exercise as a cure: missing,Not enough,None,Test
+Q15,What happens if I miss my insulin shot?,Missed insulin dose: missing,Not enough,None,Test
