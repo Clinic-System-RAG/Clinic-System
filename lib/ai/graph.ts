@@ -7,14 +7,27 @@ import {
   StateGraph,
 } from "@langchain/langgraph";
 import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages";
-import { getGuardrailModel, getMainClinicModel } from "@/lib/ai/models";
+import {
+  getEvidenceModel,
+  getGuardrailModel,
+  getMainClinicModel,
+} from "@/lib/ai/models";
 import {
   ClinicalResponseSchema,
   GuardrailAssessmentSchema,
   type ClinicalResponse,
+  type EvidenceSummary,
   type GuardrailAssessment,
 } from "@/lib/ai/schemas";
-import { formatRetrievedDocs, getClinicRetriever } from "@/lib/rag/retriever";
+import { getEnv } from "@/lib/env";
+import type { EvidenceChunk } from "@/lib/evidence/chunks";
+import { getHoldBackMessage } from "@/lib/evidence/hold-back";
+import { checkA } from "@/lib/evidence/method-a";
+import { checkB } from "@/lib/evidence/method-b";
+import { formatRetrievedChunks, searchWithScores } from "@/lib/rag/retriever";
+
+const DISCLAIMER =
+  "This assistant provides clinic reference information only and does not replace a licensed clinician's diagnosis or emergency care.";
 
 /**
  * LangGraph state combining persistent conversation messages with
@@ -33,6 +46,18 @@ const ClinicGraphState = Annotation.Root({
   sources: Annotation<string[]>({
     reducer: (_, next) => next,
     default: () => [],
+  }),
+  chunks: Annotation<EvidenceChunk[]>({
+    reducer: (_, next) => next,
+    default: () => [],
+  }),
+  searchFailed: Annotation<boolean>({
+    reducer: (_, next) => next,
+    default: () => false,
+  }),
+  evidence: Annotation<EvidenceSummary | null>({
+    reducer: (_, next) => next,
+    default: () => null,
   }),
   validatedOutput: Annotation<ClinicalResponse | null>({
     reducer: (_, next) => next,
@@ -66,37 +91,84 @@ async function guardrailNode(state: typeof ClinicGraphState.State) {
   return { assessment };
 }
 
-/** Node 2: Retrieve relevant disease PDF chunks from Pinecone using Hugging Face embeddings. */
-async function retrieveNode(state: typeof ClinicGraphState.State) {
-  const query =
+/** The standalone question from the guardrail, or the latest message if there is none. */
+function getQuery(state: typeof ClinicGraphState.State): string {
+  return (
     state.assessment?.rewrittenQuery ||
-    String(state.messages[state.messages.length - 1]?.content ?? "");
+    String(state.messages[state.messages.length - 1]?.content ?? "")
+  );
+}
 
+/** Node 2: Retrieve relevant disease PDF chunks, with scores, from Pinecone. */
+async function retrieveNode(state: typeof ClinicGraphState.State) {
   try {
-    const retriever = await getClinicRetriever(4);
-    const docs = await retriever.invoke(query);
+    const chunks = await searchWithScores(getQuery(state));
     const sources = Array.from(
       new Set(
-        docs
-          .map((d) => String(d.metadata?.source ?? "").trim())
-          .filter(Boolean),
+        chunks
+          .filter((c) => c.file)
+          .map((c) => (c.page ? `${c.file}, p. ${c.page}` : c.file)),
       ),
     );
     return {
-      retrievedContext: formatRetrievedDocs(docs),
+      chunks,
       sources,
+      retrievedContext: formatRetrievedChunks(chunks),
+      searchFailed: false,
     };
   } catch (err) {
-    // Keep the assistant helpful even if Pinecone has no index/docs yet.
-    const msg = err instanceof Error ? err.message : "Retrieval unavailable";
-    return {
-      retrievedContext: `Knowledge base note: ${msg}`,
-      sources: [],
-    };
+    // Without documents the assistant must not answer (see holdBackNode).
+    console.error("Document search failed:", err);
+    return { chunks: [], sources: [], retrievedContext: "", searchFailed: true };
   }
 }
 
-/** Node 3: Generate empathetic, grounded guidance via gpt-oss-120b (streams token-by-token). */
+/** Node 3: Check if the retrieved text is enough, using Method A or B (EVIDENCE_METHOD). */
+async function evidenceNode(state: typeof ClinicGraphState.State) {
+  const { EVIDENCE_METHOD: method, EVIDENCE_LIMIT: limit } = getEnv();
+  if (method === "off" || state.searchFailed) return { evidence: null };
+
+  if (method === "A") {
+    if (limit === undefined) {
+      throw new Error("EVIDENCE_METHOD is A, so EVIDENCE_LIMIT must be set");
+    }
+    const { decision, note } = checkA(state.chunks, limit);
+    return { evidence: { method, decision, note } };
+  }
+
+  const { decision, note } = await checkB(
+    getQuery(state),
+    state.chunks,
+    getEvidenceModel(),
+  );
+  return { evidence: { method, decision, note } };
+}
+
+/** Answer only if the search worked and the evidence check (if on) said "answer". */
+function routeAfterEvidence(state: typeof ClinicGraphState.State) {
+  if (state.searchFailed) return "holdBack";
+  if (state.evidence && state.evidence.decision !== "answer") return "holdBack";
+  return "generate";
+}
+
+/** Node 4a: Fixed "not enough information" reply. The AI writes nothing here. */
+async function holdBackNode(state: typeof ClinicGraphState.State) {
+  const answer = getHoldBackMessage({
+    isEmergency: state.assessment?.isEmergency ?? false,
+    couldNotCheck: state.searchFailed || state.evidence?.decision === "error",
+  });
+  const validatedOutput = ClinicalResponseSchema.parse({
+    answer,
+    urgencyLevel: state.assessment?.urgencyLevel ?? "routine",
+    followUpQuestions: state.assessment?.followUpQuestions ?? [],
+    sources: [],
+    disclaimer: DISCLAIMER,
+    evidence: state.evidence ?? undefined,
+  });
+  return { messages: [new AIMessage(answer)], validatedOutput };
+}
+
+/** Node 4b: Generate empathetic, grounded guidance via gpt-oss-120b (streams token-by-token). */
 async function generateNode(state: typeof ClinicGraphState.State) {
   const model = getMainClinicModel();
   const assessment = state.assessment;
@@ -135,8 +207,8 @@ async function generateNode(state: typeof ClinicGraphState.State) {
     urgencyLevel: assessment?.urgencyLevel ?? "routine",
     followUpQuestions: assessment?.followUpQuestions ?? [],
     sources: state.sources,
-    disclaimer:
-      "This assistant provides clinic reference information only and does not replace a licensed clinician's diagnosis or emergency care.",
+    disclaimer: DISCLAIMER,
+    evidence: state.evidence ?? undefined,
   });
 
   return {
@@ -151,10 +223,14 @@ const checkpointer = new MemorySaver();
 const workflow = new StateGraph(ClinicGraphState)
   .addNode("guardrail", guardrailNode)
   .addNode("retrieve", retrieveNode)
+  .addNode("checkEvidence", evidenceNode)
+  .addNode("holdBack", holdBackNode)
   .addNode("generate", generateNode)
   .addEdge(START, "guardrail")
   .addEdge("guardrail", "retrieve")
-  .addEdge("retrieve", "generate")
+  .addEdge("retrieve", "checkEvidence")
+  .addConditionalEdges("checkEvidence", routeAfterEvidence, ["holdBack", "generate"])
+  .addEdge("holdBack", END)
   .addEdge("generate", END);
 
 export const clinicGraph = workflow.compile({ checkpointer });

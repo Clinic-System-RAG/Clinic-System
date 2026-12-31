@@ -46,7 +46,19 @@ export const ClinicalResponseSchema = z.object({
   followUpQuestions: z.array(z.string()),
   sources: z.array(z.string()),
   disclaimer: z.string(),
+  /** Result of the evidence check. Missing when EVIDENCE_METHOD is "off". */
+  evidence: z
+    .object({
+      method: z.enum(["A", "B"]),
+      decision: z.enum(["answer", "dont_answer", "error"]),
+      note: z.string(),
+    })
+    .optional(),
 });
+
+export type EvidenceSummary = NonNullable<
+  z.infer<typeof ClinicalResponseSchema>["evidence"]
+>;
 
 export type ClinicalResponse = z.infer<typeof ClinicalResponseSchema>;
 

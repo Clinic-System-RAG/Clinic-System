@@ -40,3 +40,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# guideline PDFs and experiment results (they contain copyrighted text)
+/data/pdfs/*.pdf
+/results/

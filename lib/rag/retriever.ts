@@ -1,26 +1,32 @@
-import type { Document } from "@langchain/core/documents";
+import { toChunks, type EvidenceChunk } from "@/lib/evidence/chunks";
 import { getPineconeVectorStore } from "@/lib/rag/pinecone";
 
+/** Number of chunks fetched per question. */
+export const TOP_K = 4;
+
 /**
- * Returns a LangChain retriever powered by Pinecone + Hugging Face embeddings.
- * Used inside the LangGraph RAG node to fetch disease reference chunks.
+ * Searches Pinecone and returns the best chunks with their similarity scores.
+ * Methods A and B need the scores, page numbers and text.
  */
-export async function getClinicRetriever(k = 4) {
+export async function searchWithScores(
+  query: string,
+  k = TOP_K,
+): Promise<EvidenceChunk[]> {
   const vectorStore = await getPineconeVectorStore();
-  return vectorStore.asRetriever({ k });
+  return toChunks(await vectorStore.similaritySearchWithScore(query, k));
 }
 
 /** Formats retrieved PDF chunks into a clean context block with source citations. */
-export function formatRetrievedDocs(docs: Document[]): string {
-  if (docs.length === 0) {
+export function formatRetrievedChunks(chunks: EvidenceChunk[]): string {
+  if (chunks.length === 0) {
     return "No matching disease reference documents were found in the clinic knowledge base.";
   }
 
-  return docs
-    .map((doc, idx) => {
-      const source = String(doc.metadata?.source ?? "clinic-pdf");
-      const page = doc.metadata?.page ? ` (p.${doc.metadata.page})` : "";
-      return `[Source ${idx + 1}: ${source}${page}]\n${doc.pageContent}`;
+  return chunks
+    .map((chunk, idx) => {
+      const source = chunk.file || "clinic-pdf";
+      const page = chunk.page ? ` (p.${chunk.page})` : "";
+      return `[Source ${idx + 1}: ${source}${page}]\n${chunk.text}`;
     })
     .join("\n\n---\n\n");
 }

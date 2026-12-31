@@ -16,6 +16,21 @@ export function getMainClinicModel() {
 }
 
 /**
+ * Same model as the main responder, but with temperature 0 and no streaming.
+ * Used for Method B and for the experiment, so results are repeatable.
+ */
+export function getEvidenceModel() {
+  const env = getEnv();
+  return new ChatGroq({
+    apiKey: env.GROQ_API_KEY,
+    model: env.GROQ_MAIN_MODEL,
+    temperature: 0,
+    streaming: false,
+    maxRetries: 2,
+  });
+}
+
+/**
  * Guardrail & triage model (Groq gpt-oss-70b).
  * Checks for emergency red flags and missing patient info (e.g., age) before RAG generation.
  */
