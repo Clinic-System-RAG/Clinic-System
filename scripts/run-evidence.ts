@@ -14,6 +14,7 @@ const WAIT_MS = 12_000;
 
 
 async function main() {
+
   const env = getEnv();
   mkdirSync("results", { recursive: true });
   const { done, left } = await runQuestions({
@@ -38,7 +39,8 @@ async function main() {
     console.log("Run the same command again later to continue.");
     process.exitCode = 1;
   }
-  loadEnvConfig(process.cwd(), true);
+  
+loadEnvConfig(process.cwd(), true);  
 }
 
 main().catch((err) => {
